@@ -16,13 +16,27 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Deal Radar's own guard, written for this entry: the board is only worth
+// handing in when app/data.js actually holds deals. Count them straight from
+// the data file's text (one "id" field per deal record) and refuse to build
+// an empty board; then report the count on stderr, which never reaches the
+// output files, so the handed-in bytes stay exactly what the copies produce.
+const countDeals = (dataPath: string): number => {
+  const text = readFileSync(dataPath, 'utf8');
+  return (text.match(/"id":\s*"/g) ?? []).length;
+};
+
+const dealCount = countDeals(join(here, 'app', 'data.js'));
+if (dealCount === 0) throw new Error('app/data.js holds no deals: refusing to hand in an empty deal board');
+console.error(`deal-radar: ${dealCount} deals in app/data.js, handing in app/ and screenshots/`);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
